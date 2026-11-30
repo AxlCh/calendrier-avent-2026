@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon Conte de Noël - Calendrier de l'Avent</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f2027;
+            --bg-mid: #203a43;
+            --bg-light: #2c5364;
+            --gold: #d4af37;
+            --gold-light: #f3e5ab;
+            --red-christmas: #8b0000;
+            --red-bright: #b22222;
+            --parchment: #fdfbf7;
+            --text-dark: #2c241b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Lora', serif;
+            background: linear-gradient(135deg, var(--bg-dark), var(--bg-mid), var(--bg-light));
+            color: var(--parchment);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+            padding-bottom: 40px;
+        }
+
+        /* Animation de neige */
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: #fff;
+            font-size: 1em;
+            font-family: Arial, sans-serif;
+            text-shadow: 0 0 5px #000;
+            user-select: none;
+            z-index: 1;
+            pointer-events: none;
+            animation-name: snowflakes-fall, snowflakes-shake;
+            animation-duration: 10s, 3s;
+            animation-timing-function: linear, ease-in-out;
+            animation-iteration-count: infinite, infinite;
+        }
+
+        @keyframes snowflakes-fall {
+            0% { top: -10%; }
+            100% { top: 100%; }
+        }
+
+        @keyframes snowflakes-shake {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(80px); }
+        }
+
+        /* En-tête */
+        header {
+            text-align: center;
+            padding: 40px 20px 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        h1 {
+            font-family: 'Cinzel', serif;
+            font-size: 2.5rem;
+            color: var(--gold);
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            margin-bottom: 10px;
+        }
+
+        p.subtitle {
+            font-size: 1.1rem;
+            color: var(--gold-light);
+            max-width: 600px;
+            margin: 0 auto;
+            font-style: italic;
+        }
+
+        /* Barre d'outil créateur */
+        .dev-bar {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px dashed var(--gold);
+            padding: 10px;
+            margin: 15px auto;
+            max-width: 500px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .dev-bar button {
+            background: var(--gold);
+            color: var(--bg-dark);
+            border: none;
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* Grille du calendrier */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 20px;
+            max-width: 1000px;
+            margin: 30px auto;
+            padding: 0 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .day-card {
+            aspect-ratio: 1 / 1;
+            background: linear-gradient(145deg, var(--red-bright), var(--red-christmas));
+            border: 2px solid var(--gold);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .day-card:hover {
+            transform: translateY(-5px) scale(1.03);
+            box-shadow: 0 12px 20px rgba(212, 175, 55, 0.4);
+        }
+
+        .day-card.locked {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(212, 175, 55, 0.3);
+            cursor: not-allowed;
+            backdrop-filter: blur(4px);
+        }
+
+        .day-card.locked:hover {
+            transform: none;
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .day-card.opened {
+            background: linear-gradient(145deg, #1e4d2b, #14361d);
+            border-color: var(--gold-light);
+        }
+
+        .day-number {
+            font-family: 'Cinzel', serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--gold);
+        }
+
+        .day-card.locked .day-number {
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .day-status {
+            font-size: 0.8rem;
+            margin-top: 5px;
+            color: var(--gold-light);
+        }
+
+        /* Fenêtre Modale (Lecture de l'épisode) */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: var(--parchment);
+            color: var(--text-dark);
+            max-width: 650px;
+            width: 100%;
+            max-height: 85vh;
+            border-radius: 12px;
+            border: 4px solid var(--gold);
+            padding: 35px;
+            position: relative;
+            overflow-y: auto;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 1.8rem;
+            background: none;
+            border: none;
+            color: var(--red-christmas);
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .modal-header {
+            text-align: center;
+            border-bottom: 2px solid var(--gold);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .modal-day {
+            font-family: 'Cinzel', serif;
+            color: var(--red-christmas);
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .modal-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.8rem;
+            color: var(--text-dark);
+            margin-top: 5px;
+        }
+
+        .modal-body {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            white-space: pre-line;
+        }
+
+        /* Notification Toast pour les cases verrouillées */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--red-christmas);
+            color: var(--parchment);
+            border: 1px solid var(--gold);
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-size: 1rem;
+            z-index: 200;
+            display: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>La Fille de l'Hiver</h1>
+        <p class="subtitle">Ouvrez une nouvelle page de l'histoire chaque jour jusqu'au 25 décembre...</p>
+    </header>
+
+    <main class="calendar-grid" id="calendarGrid">
+        <!-- Les 25 cases sont générées automatiquement par le JavaScript -->
+    </main>
+
+    <footer>
+        <div class="dev-bar" id="devBar">
+            <span>Changer l'affichage du calendrier :</span>
+            <button onclick="togglePreviewMode()" id="previewBtn">Déverrouiller toutes les cases</button>
+        </div>
+    </footer>
+	
+    <!-- Fenêtre de lecture -->
+    <div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="close-btn" onclick="closeModal()">&times;</button>
+            <div class="modal-header">
+                <div class="modal-day" id="modalDay">Jour 1</div>
+                <h2 class="modal-title" id="modalTitle">Titre de l'épisode</h2>
+            </div>
+            <div class="modal-body" id="modalBody">
+                Contenu de l'histoire...
+            </div>
+        </div>
+    </div>
+
+    <!-- Message d'alerte si la case est verrouillée -->
+    <div class="toast" id="toast">Patience ! Ce chapitre n'est pas encore disponible.</div>
+
+        <script>
+        // ==========================================
+        // 1. VOS ÉPISODES (Gardez votre liste ici)
+        // ==========================================
+        const titre01 = "La fille de l'hiver";
+		const episode01 = `Il était une fois, dans un pays très lointain, un couple de jeunes mariés qui vivaient dans la montagne. Le jeune homme avait hérité d'une ferme modeste mais confortable dans laquelle il vivait seul depuis l'hiver précédent. Cet hiver avait été particulièrement rude et toute la famille avait attrapé la fièvre qui touchait alors  la région. Les parents du jeune homme décédèrent l'un après l'autre, suivi par leurs deux filles aînées, qui les avaient soignés avec bonté et dévouement. 
+Lorsque l'hiver fut passé, le frère aîné annonça qu'il partait à la ville où il y a des médecins et des apothicaires, enfin où on ne crève pas comme des chiens à vingt lieues du plus proche village. Il prit ses affaires et ne se retourna pas. Peu après le départ du frère, une jeune mendiante se présenta à la ferme. Elle était famélique, sale et en haillons, mais d'une beauté époustouflante, pure comme la neige immaculée des hauts sommets.
+Le jeune homme lui offrit un bain chaud et un repas simple mais revigorant. Il lui installa ensuite un lit de fortune près de la cheminée afin de la réchauffer tout à fait. La jeune mendiante resta une nuit, deux nuits, dix nuits, et comme le jeune homme restait doux et courtois, elle commença à s'ouvrir comme un perce-neige et cela tombait bien car le printemps arrivait.
+Les deux jeunes gens convolèrent en justes noces le jour de l'équinoxe, et neuf mois plus tard naquit une petite fille au visage aussi blanc et délicat qu'un flocon de neige. Ils la prénommèrent Fuyumi. Dans leur langue, cela signifiait : la fille de l'hiver. `;
+		const titre02 = "Mon amie Shishi";
+		const episode02 = `Pour ses six ans, Fuyumi reçut de ses parents un cadeau extraordinaire. C'était un chaton si blanc que lorsqu'il sortait jouer dans la neige, on ne voyait que ses yeux couleur d'or. 
+"Écoute moi attentivement, Fuyumi", lui dit sa mère alors que la petite s'apprêtait à sortir jouer dans la neige avec son nouveau compagnon. "Ce n'est pas un chaton ordinaire, mais un bébé manticore des neiges.
+- Un bébé pantivore ?
+- Manticore. C'est un animal rare et pourvu de capacités exceptionnelles, que tu découvriras petit à petit. Lorsqu'il grandira - ou plutôt elle, parce que c'est une fille - elle deviendra beaucoup plus grande qu'un chat.
+- Plus grande comment ? 
+- Disons, plutôt comme un grand lion blanc des montagnes."
+Les yeux de Fuyumi pétillèrent de joie. Un lion domestique, c'était carrément plus classe qu'un chat. Et les garçons du village ne l'embêteraient plus.
+"Mais les premières années, tu devras la cacher et la protéger, car si d'autres personnes apprenaient son existence avant qu'elle soit en mesure de se défendre, elle serait en danger. Tu comprends ?"
+Sa mère expliqua encore que pour bien grandir, la petite manticore devait manger chaque jour un fruit du pommier-rose. Cet arbre majestueux qui procurait une ombre bienfaitrice l'été et embaumait le jardin toute l'année, c'était la mère de Fuyumi qui l'avait planté le jour de sa naissance.
+"Car ta naissance a été bénie par la fée Flocon, ma fille. Grâce à elle, tu as des pouvoirs que n'ont pas les autres, comme celui d'élever et d'apprivoiser une manticore des neiges."
+Cela faisait beaucoup d'informations d'un coup pour Fuyumi, qui regardait dehors les yeux d'or sauter d'un endroit à l'autre du jardin et trépignait d'impatience à l'idée de la rejoindre.
+"Je vais l'appeler Shishi", dit-elle avant que sa mère ne l'autorise enfin à sortir.
+Car Shishi, suivant si on le prononçait avec des notes graves ou aiguës, signifiait soit lion, soit ami.`;
+		const titre03 = "Une famille heureuse";
+		const episode03 = `Fuyumi était la petite fille la plus heureuse du monde. Son père était gentil et patient. Il lui ramenait toujours une surprise de son travail au champ, un jour un escargot sur une salade, un jour une fraise au goût délicieux. Fuyumi s'était fait toute une collection d'escargots aux couleurs bigarrées, pour qui elle avait construit une véritable ville végétale miniature. Elle passait beaucoup de temps à entretenir et améliorer la ville, ainsi qu'à observer ses petits habitants vaquer à leurs occupations. 
+Sa mère était souriante et affectueuse. Elle travaillait beaucoup, dans la maison ainsi que dans le potager qui regorgeait de ses propres trésors. Parfois, elle y emmenait Fuyumi et lui expliquait les vertus de telle ou telle plante, de tel ou tel arbuste. Fuyumi ne retenait pas tout mais écoutait toujours attentivement.
+Lorsque Shishi eut trois mois, elle faisait déjà la taille d'un chat adulte et de toutes petites ailes avaient écloses sur son dos.
+"Maman, est-ce que Shishi va voler ?
+- Si tu continues à lui apporter beaucoup d'amour et que tu la nourris d'une pomme-rose chaque jour sans en oublier aucun, oui, un jour, elle volera. Mais rappelle-toi,...
+- Tu ne dois pas manger toi-même de pomme-rose sinon tu seras très malade, oui, je sais. 
+- C'est bien ma chérie. Allez, rentrez toutes les deux, je dois aller puiser l'eau de la source sacrée pour arroser le pommier-rose. Je serai de retour pour le déjeuner."`;
+		const titre04 = "Une visite inattendue";
+		const episode04 = `Le temps passa. L'anniversaire des neuf ans de Fuyumi approchait et ça allait être un événement car on fêterait en même temps les trois ans de Shishi. Trois et neuf étaient des chiffres sacrés dans cette région, et Fuyumi se doutait que ses parents lui préparaient une fête spéciale. 
+Un jour de début décembre où la neige tombait en flocons légers, alors que le père de Fuyumi préparait le champ pour l'hiver et que sa mère était allée puiser de l'eau à la source sacrée, un inconnu voûté sur une canne entra dans le jardin. On ne voyait pas son visage, qui disparaissait sous un lourd capuchon de laine grise, dont les bords avaient givré. 
+Fuyumi était sortie de la maison très peu de temps, juste pour aller chercher une branche morte pour jouer avec Shishi, qui s'ennuyait à l'intérieur. L'inconnu lui adressa alors la parole.
+"Bien le bonjour, petite fille. Comment t'appelles-tu ?"
+D'après sa voix, Fuyumi comprit que c'était une vieille dame. Sous le capuchon, elle apercevait le bas du visage ridé et les lèvres auxquelles le froid donnait une teinte violette. La vieille semblait avoir marché une vie entière pour arriver jusque là. Mais la mère de Fuyumi lui avait recommandé de ne pas parler à des inconnus en son absence. Elle ne savait pas quoi faire et resta muette.
+"C'est un bien bel arbre que tu as là, ma petite. M'en céderais-tu un fruit ? J'ai très faim.
+- Je ne peux pas, madame.
+- Ah non et pourquoi cela ?"
+Fuyumi était bien embêtée, car elle ne pouvait pas dire que le fruit rendait les gens malades, sa mère le lui avait interdit, même si elle ne savait plus exactement pourquoi.
+Cependant, le temps de son hésitation avait suffi pour que la vieille tende une main décharnée vers une pomme-rose, la cueille et croque dedans à pleines dents.
+Elle s'écroula aussitôt. `;
+		const titre05 = "Shishi et la vieille dame";
+		const episode05 = `Fuyumi ne pouvait pas laisser la vieille dame gésir dans la neige : elle mourrait de froid avant le retour de ses parents. De plus, c'était sa faute si elle avait croqué la pomme-rose. Elle courut alors à la maison chercher Shishi pour l'aider à transporter la vieille. La manticore des neiges, à bientôt trois ans, avait bien grandi. Elle faisait désormais la taille d'un chien de traîneau et avait la force d'un attelage entier. Elle hissa la vieille sur son dos sans effort et l'amena à l'intérieur. 
+Fuyumi alla cueillir les herbes qui guérissent au potager et prépara la tisane dont sa mère lui avait enseigné la recette. Elle fit boire la vieille, qui revint à la vie aussitôt. 
+"Merci, ma petite. Ne me diras-tu toujours pas ton nom ?
+- Fuyumi, madame.
+- Fuyumi, comme c'est joli ! Tu vis toute seule ?
+- Non, mes parents vont bientôt rentrer. Je suis... désolée pour le fruit.
+- Ce n'est pas grave, regarde comme je vais mieux grâce à toi. Est-ce que ta mère est une guérisseuse ?"
+Fuyumi n'était pas sûre de savoir ce qu'était une guérisseuse. Il lui semblait en avoir entendu parler en bien comme en mal, et que certains les appelaient aussi des sorcières. Et être une sorcière, ce n'était pas très bien. Fuyumi choisit de répondre par la négative. 
+"C'est un bien bel animal de compagnie que tu as là. Me laisserais-tu le caresser ?"
+La vieille approcha la main vers Shishi, qui grogna comme un ours puis partit se cacher sous le lit. Fuyumi ne l'avait jamais vue dans cet état. C'est alors que sa mère rentra.`;
+		const titre06 = "Le jour du vagabond";
+		const episode06 = `C'était le sixième jour du mois de décembre, le jour du vagabond. Tous les ans à la même époque, un homme portant une grande barbe fleurie et les pieds nus, déambulait dans la montagne pour distribuer des présents aux enfants sages et des paroles de réconfort aux nécessiteux. Fuyumi aimait bien ses visites, car chaque année il lui apportait une friandise ou un petit jeu. L'année dernière, il avait apporté un baume au miel pour désenmêler la crinière naissante de Shishi, et ça s'était révélé bien utile.
+Mais cette année, Fuyumi redoutait sa venue, car on disait aussi de lui qu'il fouettait sèchement les enfants qui avaient fait de la peine à leurs parents. Or la veille, Fuyumi avait fait une grosse bêtise. Plusieurs, même. 
+"Te rends-tu compte de ce qui aurait pu se passer si cette vieille dame avait été mal intentionnée ?", hurla son père qui, pour la première fois, n'était ni patient ni gentil.
+"Fuyumi, je croyais que tu avais compris qu'il ne faut pas sortir de la maison lorsque nous sommes absents, et encore moins y faire entrer des inconnus", enchaîna sa mère sur un ton plus doux, mais visiblement plein de déception. 
+"Mais la vieille dame avait mangé du fruit de Shishi, elle allait mourir !
+- Elle n'allait pas mourir, Fuyumi, la pomme-rose n'est dangereuse que pour toi. Mais maintenant, cette dame sait que nous avons une manticore des neiges ainsi qu'un pommier-rose. 
+- Et c'est grave ?"
+C'était grave.
+Cette année-là, le vagabond ne se présenta pas à la porte de Fuyumi. `;
+		const titre07 = "Le départ";
+		const episode07 = `Trois jours plus tard, la mère de Fuyumi revint de la source plus tardivement que d'habitude, en affichant un air préoccupé. Elle ne souriait pas, et prépara le repas machinalement, sans fredonner les mélodies qui d'ordinaire accompagnaient son travail domestique. Elle prêtait peu attention à Fuyumi, et se fâcha même contre Shishi, qui avait malencontreusement fait tomber la neige dans la marmite à soupe. Le soir, depuis le coin de la pièce où elle dormait avec la manticore, Fuyumi entendit les sons feutrés d'une conversation animée entre ses parents. "Est-ce qu'ils se disputent à cause de moi?", s'interrogea-t-elle. Ses parents ne se disputaient jamais.
+Le lendemain, ils se rendirent tous les deux à la source et lorsqu'ils revinrent, ils avaient l'air d'avoir pris dix ans d'âge. Le soir, ils ne se disputèrent pas mais discutèrent longtemps, toute la nuit peut-être. Fuyumi, quoique très inquiète, finit par s'endormir d'épuisement contre le flanc de Shishi.
+La nuit de Noël arriva. Le lendemain, Fuyumi allait avoir neuf ans. Mais cette nuit-là ne ressembla à aucune veillée de Noël que la petite fille ait connu jusque là. C'était une nuit sans lune, obscure, glaciale, et triste à en mourir. Dehors, une bise sifflait de sombres menaces. 
+"Fuyumi, mon petit ange, écoute-moi attentivement. Ton père et moi devons partir. Nous resterons loin de la maison pendant un moment...
+- Pendant sept ans - chérie, autant lui dire la vérité. 
+- Quoi ! Mais pourquoi ? Mais.. mais non... Est-ce que c'est à cause de moi, c'est ça, c’est à cause de ce que j'ai fait ? Vous me détestez maintenant, c'est pour cela que vous m'abandonnez ?
+- Fuyumi, ma petite, mon flocon, non, ce n'est pas de ta faute et non, nous ne t'abandonnons pas. Écoute-moi s'il te plaît. Prends bien soin de Shishi, donne-lui sa pomme chaque jour, apporte-lui beaucoup d'amour, et tout se passera bien. Dans sept ans exactement, pour ton anniversaire, nous serons là."`;
+		const titre08 = "Dans les yeux de Shishi";
+		const episode08 = `Quatre années s'écoulèrent. Fuyumi eut treize ans et saigna pour la première fois. Heureusement, elle se souvenait de la recette de la tisane qui "apaise le feu du ventre" comme sa mère la nommait. Elle se souvenait de trente-six recettes de tisanes exactement, qu'elle se répétait chaque soir comme des mantras, avant de s'endormir contre le flanc chaud de Shishi. Elle savait qu'hélas elle en avait oublié au moins autant, et s'admonestait souvent pour ne pas avoir suffisamment écouté sa mère. Elle murmurait parfois : "Lorsque tu reviendras, maman, je promets d'être très attentive, je serai la plus attentive des petites filles du monde."
+Shishi eut sept ans la même année. Elle avait désormais la taille d'un ours, ainsi que sa robustesse et ses pattes griffues, d'une parfaite habileté. Sa tête était celle d'un lion adulte, même si la manticore elle-même ne le serait que dans trois ans. Ses ailes s'étaient développées mais n'étaient pas encore capables de la transporter dans les airs. Toutefois lorsqu'elles fouettaient le vent, elles produisaient déjà les mélodies élaborées que jouent les adultes.
+Fuyumi aimait sincèrement Shishi, et cet amour emplissait ses journées. Le matin, elle partait à la source puiser l'eau dont le pommier-rose avait quotidiennement besoin pour vivre, puis elle l'arrosait en chantant les airs que sa mère lui avait appris, cueillait une pomme en scandant d'autres vers, la coupait en trois avec la lame sacrée et regardait Shishi se délecter de la chair rose et or du fruit.
+L'après-midi, elle s'occupait du potager et de la maison, préparait sa propre nourriture, puis sortait jouer avec Shishi. Le soir au coin du feu, elle faisait de menus travaux manuels et la conversation à son amie, qui répondait à sa manière. Elle menait ainsi sa vie qui était une existence d'attente, avec la régularité d'une horloge, la fidélité sans faille de celle qui croit, l'obéissance sans défaut auxquels tous les parents rêvent sans comprendre ce que cela implique. Mais Fuyumi était heureuse dans les yeux de Shishi.`;
+		const titre09 = "La montagne en colère";
+		const episode09 = `C'était la fin d'un été qui avait été si étouffant qu'on dormait le jour et vivait la nuit. Fuyumi avait pris l'habitude de faire sa grande marche jusqu'à la source au point du jour pour avoir moins chaud. Elle laissait Shishi l'accompagner parce qu'elle avait remarqué qu'elle ne croisait personne sur ce chemin à cette heure-là, et que c'était pour la manticore la seule occasion de la journée de se dégourdir les pattes.
+Mais ce jour-là, arrivées au deux tiers du chemin, les deux amies furent interrompues par un éboulis de rocs qui bloquaient le passage. Shishi essaya de les déplacer, mais ils étaient trop lourds, même pour elle.
+"Laisse, Shishi", lui dit Fuyumi en voyant que la manticore, qui était un brin têtue, allait s'épuiser plutôt que de déclarer forfait. "La montagne doit être très en colère pour avoir craché tous ces rochers ! Tu ne pourras rien y faire, elle ne nous laissera pas passer. Il faut dire que l'été a été rude avec elle aussi. Viens, cherchons un autre chemin."
+Elles firent demi-tour et redescendirent plus lentement, afin d'être sûres de ne rater aucun embranchement. Fuyumi connaissait ce chemin par cœur et, dans sa mémoire, la seule autre route qui le croisait était celle qui conduisait au village dans la vallée. Mais elle ne pouvait pas abandonner, car le pommier-rose devait être arrosé chaque jour avec l'eau de la source sacrée. 
+À mi-chemin, Shishi s'intéressa de près à un buisson de laurier desséché. Elle renifla en plusieurs endroits, força un passage de sa tête puis, sûre d'elle, poussa un sorte de miaulement mélodique à l'intention de Fuyumi, qui comprit : "viens voir". Et il y avait là en effet le commencement d'un sentier qui grimpait dans la montagne.`;
+		const titre10 = "Le village aux lanternes rouges";
+		const episode10 = `Le vieux sentier n'avait pas été emprunté depuis longtemps et une végétation drue l'avait envahi. L'été très sec l'avait transformé en un champ de branches mortes coupantes comme des sabres et de ronces aux épines acérées. Les orages du printemps avaient jeté des arbres en travers du chemin, et ces arbres qui avaient pourri puis s'étaient desséchés abritaient une faune mal intentionnée. Shishi ouvrait la marche, ménageant un passage sécure pour Fuyumi. Elle s'écorchait souvent, mais cela ne la ralentissait pas. Fuyumi la trouvait très courageuse.
+Shishi s'entailla la patte sur une ronce plus résistante que les autres. Fuyumi s'en effraya. Mais la manticore lui mit doucement la patte sur les cheveux, comme pour dire : "ne t'inquiète pas". Puis elle lécha la blessure longuement, et celle-ci finit par se refermer sous les yeux ébahis de la jeune fille.
+Les deux marcheuses progressaient lentement et bientôt le soleil fut à son faîte. La chaleur devint pénible et Fuyumi n'avait pas emmené d'eau. Sa gorge se desséchait et ce sentier semblait interminable. La rapprochait-il au moins de la source, elle ne pouvait le savoir. Mais elle n'avait pas le choix : elle devait continuer.
+Un peu plus loin, Fuyumi trébucha. Peut-être avait-elle perdu connaissance une fraction de seconde sous l'effet de la fatigue et de la soif. Elle s'assit par terre, incertaine de pouvoir repartir. Shishi rassembla tout ce qui lui restait de joie et d'optimisme pour faire tomber une douce pluie de neige sur son amie. Fuyumi en savoura chaque flocon et se sentit suffisamment revigorée pour reprendre la route.
+Ce n'est qu'à la tombée de la nuit qu'elles arrivèrent en vue d'un adorable petit village de montagne éclairé de lanternes rouges.`;
+		const titre11 = "Un accueil inamical";
+		const episode11 = `Le village émergeait de la forêt comme dans les contes d'antan et Fuyumi n'en avait jamais vu de tel. Les maisons étaient d'étroites cabanes de bois serrées les unes contre les autres et peintes de couleurs vives. À l'entrée de chacune était positionnée une lanterne rouge exactement identique à celle du voisin, exactement alignée sur elle, si bien que de nuit, le village se résumait à une figure géométrique élaborée de lignes écarlates. Les habitants s'apprêtaient visiblement à célébrer une sorte de fête, car ils couraient et s'affairaient à mille activités autour d'une grande place où crépitait un feu géant. On apportait des brochettes de toutes parts, ainsi que des empilements géants de fruits. Des lanternes rouges avaient également été disposées en cercle tout autour de la place si bien que, tout ensemble avec le foyer majestueux qui l'habitait, la place apparaissait comme une bouche géante, avec les dents à sa périphérie et la langue de feu en son centre.
+Fuyumi tenta plusieurs fois d'intercepter un habitant pour lui demander son chemin. En vain. Elle finit par forcer la voix : "Excusez-moi, je cherche la source sacrée de la montagne. Est-ce que quelqu'un peut m'aider, s'il vous plaît ?"
+Plusieurs villageois se figèrent, cherchant l'origine de la voix qui les interrompait dans leurs préparatifs. Ils finirent par identifier Fuyumi, mais ce qu'ils virent en premier ne fut pas la jeune fille, mais son imposant animal de compagnie. Le feu se reflétait avec une lueur menaçante dans les yeux d'or de la manticore, et même si Shishi n'avait nullement l'intention de nuire aux villageois, ceux-ci se mirent à hurler et à agiter les bras : "Partez ! Partez ! Oust ! On ne veut pas de vous ici ! Pas de monstre chez nous !"
+Quelques uns commencèrent à leur jeter des fruits et d'autres objets moins sympathiques. Fuyumi et Shishi prirent la fuite en suivant la direction que semblait leur indiquer un villageois moins vindicatif que les autres.`;
+		const titre12 = "L'ogre et la manticore";
+		const episode12 = `Le village aux lanternes rouges s'avéra être très proche de la source sacrée. Soulagée, Fuyumi remplit son outre et la replaça en bandoulière sur ses frêles épaules. L'arbre n'avait besoin que de peu d'eau, mais il devait la recevoir chaque jour. Fuyumi calcula qu'en se dépêchant sur le chemin du retour, elle pouvait encore arriver à temps.
+Or en redescendant par le même sentier, Shishi et elle arrivèrent bientôt au village, où l'ambiance n'était plus du tout à la fête. Un ogre gigantesque projetait des rochers sur le foyer comme pour l'étouffer et l'éteindre. Il poussait à chaque lancer des grondements gutturaux et sourds qui donnaient l'impression que la montagne elle-même se déchirait. Les villageois avaient disparu dans leurs habitations, abandonnant la nourriture rassemblée sur la place au piétinement implacable de l'ogre. 
+Lorsque le feu fut éteint, le monstre poussa un hurlement tel qu'il fit trembler la terre. Deux cabanes s'écroulèrent, laissant leurs habitants nus et vulnérables. Un bébé pleura dans les bras de son père qui l'avait protégé de la chute du toit. "Pitié ! Pitié !", mais les cris pathétiques du villageois furent immédiatement ensevelis sous une deuxième salve de hurlements ogresques dévastateurs. Trois cabanes s'effondrèrent.
+Fuyumi voulait venir en aide aux villageois mais ne savait que faire. Elle se mit à pleurer. "Shishi, c'est affreux, ils vont tous mourir !". Shishi sauta alors courageusement sur la nuque de l'ogre et le mordit à pleine dents. L'ogre poussa un cri perçant, chassa la manticore d'un coup de griffe puis, avisant à quel adversaire il avait à faire, se figea le temps d'un instant hésitant avant de s'enfuir dans la montagne. `;
+		const titre13 = "Un foyer chaleureux";
+		const episode13 = `Alors que les villageois rentraient massivement dans les maisons, soit leurs siennes propres, soit, pour ceux qui n'avaient plus de toit, dans celles d'un voisin, d'un ami, d'un cousin, un homme entre deux âges vint à la rencontre de Fuyumi. Elle eut peur qu'il veuille la chasser comme les autres l'avaient fait plus tôt, mais au lieu de cela, il s'inclina devant elle avec une politesse marquée.
+"Jeune demoiselle, vous nous avez sauvés. Accepterez-vous de partager notre humble dîner ?"
+Fuyumi et Shishi furent accueillies avec beaucoup de gentillesse par l'épouse du villageois, qui servit immédiatement une nourriture alléchante, constituée de brochettes de viande juteuse, de riz parfaitement cuit et de thé bien chaud. Elle en servit également dans un bol qu'elle plaça avec une prudence mesurée devant la manticore.
+Fuyumi, qui n'avait rien mangé de la journée, ne vit d'abord que le festin. Puis au bout de quelques cuillers elle fut en mesure de regarder autour d'elle. Le couple la regardait avec tendresse, comme auraient pu le faire ses parents. Avant que l'émotion ne l'envahisse, elle reporta son attention sur le petit garçon qui contemplait Shishi avec un mélange de crainte et d'attirance irrésistible. 
+"Tu peux la caresser si tu le souhaites. Elle ne te fera pas de mal, elle est très gentille."
+L'enfant n'hésita pas longtemps. Il tendit la main vers la crinière de Shishi, qui l'encouragea d'un miaulement très doux et d'un geste discret de la tête. Bientôt les deux furent les meilleurs amis du monde, et cela faisait chaud au cœur de voir ce petit garçon jouer à califourchon sur la manticore qui avait alors quelque chose d'une peluche géante. 
+La maison était chaleureuse avec son foyer en son centre et sa nourriture revigorante, mais c'était le bonheur familial, ce bonheur qui lui manquait tant, qui réchauffait le plus Fuyumi. Elle en oublia l'heure. `;
+		const titre14 = "La permission de minuit";
+		const episode14 = `Fuyumi fut brutalement ramenée à ses obligations lorsque l'horloge sonna onze heures. "Plus qu'une heure avant minuit!" pensa-t-elle avec horreur, "je n'y arriverai jamais!". Elle se leva précipitamment, rompant le charme de la soirée familiale. "Merci beaucoup à vous, je dois rentrer chez moi." Sa panique était palpable, si bien que le père l'interrogea, pourquoi devait-elle partir si vite alors que le ciel était noir, elle allait attraper la fièvre habillée comme elle l'était, et la nuit de montagne était froide et pleine de dangers. Fuyumi expliqua qu'elle devait à tout prix être chez elle avant minuit, sans quoi il se passerait une grande catastrophe, mais elle ne voulut pas dire laquelle. La mère alors interrogea à son tour. Ta Shishi semble avoir des ailes, est-ce qu'elle ne peut pas voler ? - Elle est trop jeune. - Ses jambes semblent robustes et elle doit courir vite, ne peut-elle pas te porter sur son dos ? - La route est longue et elle est fatiguée.
+"Dans ce cas", dit le père, "je t'emmènerai moi-même. Nous avons un cheval et il s'est reposé toute la journée. En passant par la grand route, on pourra pousser au galop, et tu y seras.
+- Prends ce chandail et ce pot de miel de montagne dont la recette se transmet de mère en fille depuis toujours dans ma famille", ajouta la mère. "Il sera ce dont tu auras besoin, au moment où tu en auras le plus besoin."
+Le cheval galopa vite, et Shishi suivit à vive allure. Lorsqu'ils furent arrivés au dernier embranchement avant la ferme, Fuyumi dit au villageois qu'elle terminerait à pied. Elle avait bien retenu la leçon du passé, et ne voulait plus laisser d'étrangers approcher du pommier-rose. Il s'en étonna, demanda si c'était à cause de ses parents. Fuyumi hésita parce qu'elle n'aimait pas mentir, mais elle ne voulait pas non plus révéler qu'elle habitait seule, alors elle joua le jeu : "Oui, mes parents m'ont toujours dit de ne pas parler aux inconnus".`;
+		const titre15 = "La griffe de l'ogre";
+		const episode15 = `Fuyumi et Shishi furent rentrées juste avant minuit, et le pommier-rose reçut à temps sa libation quotidienne d'eau de source sacrée. Mais lorsqu'elles se couchèrent, éreintées, ce fut sur une plaie poisseuse de sang frais que Fuyumi posa sa tête. Elle fut horrifiée. "Shishi, tu es blessée ! Pourquoi n'as-tu rien dit ?". Elle ne reçut qu'un vague râle en guise de réponse. 
+Fuyumi alluma deux bougies mais leur faible lueur était insuffisante pour examiner correctement la blessure. Il allait falloir attendre que le jour se lève. En attendant, elle prépara une tisane d'herbes avec quelques plants qui n'avaient pas été brûlés par le soleil. La tisane apaisa un peu la manticore, qui réussit à s'endormir. 
+Dès le petit jour, Fuyumi se pencha sur la vilaine blessure qui faisait suinter le ventre de son amie. Elle en retira une énorme griffe, noire et poilue. C'était assurément une griffe de l'ogre contre lequel la manticore s'était battue. "Oh ma Shishi, tu es trop courageuse. Regarde dans quel état tu t'es mise." Fuyumi baigna la blessure avec de l'eau de vie, comme sa mère lui avait appris, puis prépara une nouvelle tisane.
+Mais les blessures infligées par les ogres pouvaient être traîtresses, et Fuyumi avait oublié beaucoup de recettes de sa mère. La journée passa et Shishi n'alla pas mieux. La nuit passa et son état empira. Fuyumi était au désespoir. Les forces de son amie la quittaient visiblement, elle avait le pelage terne et ses ailes ressemblaient à des cerfs-volants échoués sur la plage après un tsunami. 
+C'est alors que la jeune fille repensa aux paroles de la villageoise. "Il sera ce dont tu auras besoin, au moment où tu en auras le plus besoin". Elle alla chercher le pot de miel de la montagne et en badigeonna de grandes quantités sur la blessure de Shishi. La manticore poussa comme un soupir de soulagement au contact de la pâte sucrée. La journée passa. Elle fut totalement guérie. `;
+		const titre16 = "Le dernier hiver";
+		const episode16 = `Trois années passèrent et l'anniversaire des seize ans de Fuyumi avançait à grands pas. La jeune fille avait respecté à la lettre les commandements donnés sept ans auparavant : arroser chaque jour le pommier-rose avec l'eau de la source sacrée, chaque jour donner une pomme-rose à Shishi, et ne jamais manger elle-même du fruit de cet arbre. Dans neuf jours exactement, ses parents reviendraient.
+Or ce jour-là exactement, dans cette région lointaine, tous les foyers célébraient un rituel d'entrée dans le cœur de l'hiver. C'était partout une fête de village car cette période à la météo abrupte mettait les humains, les animaux et l'ensemble du monde vivant à rude épreuve. Fuyumi, elle, célébrait seule cet événement, qui était aussi pour elle une joie, car c'était l'anniversaire de Shishi.
+Elle prépara donc du riz parfumé, infusé aux épices, deux currys de légumes (car davantage, ça aurait été gâcher prématurément les réserves) et les fumigations rituelles pour conjurer les mauvais esprits de glace et s'attirer à l'inverse les bonnes grâces de la fée Flocon.
+La soirée se passa dans une atmosphère merveilleuse. Fuyumi chantait les mélodies traditionnelles et Shishi battait des ailes en rythme, ajoutant son propre chant à un chœur digne des anges. À minuit, elles sortirent dehors sentir sur le bout de leur nez les premiers flocons de la saison. L'un d'entre eux se posa sur Fuyumi avec une délicatesse infinie et se transforma sous ses yeux en un petit être de lumière. Est-ce que c'était un rêve ? Il sembla à la jeune fille que la lumière lui scandait une bénédiction. Elle entendit distinctement : "ma fille". Shishi et elle dansèrent dans la nuit gelée puis rentrèrent se réchauffer lorsque la bise se leva.`;
+		const titre17 = "Le premier vol de Shishi";
+		const episode17 = `La première tempête de neige de la saison s'était levée dans la nuit et, ce jour-là, la route fut plus longue jusqu'à la source sacrée, mais Fuyumi l'accomplit joyeusement, car il ne restait que huit jours avant le retour de ses parents.
+Le midi, Shishi et elles terminèrent les bons plats préparés la veille pour la fête d'entrée dans l'hiver. Elles profitèrent de chaque morceau et de toutes les subtilités des saveurs, car à partir du lendemain, elles devraient commencer à économiser les réserves et ce, d'autant plus que la tempête était arrivée et que bientôt, il faudrait nourrir deux bouches supplémentaires. 
+L'après-midi, Shishi voulut jouer, mais Fuyumi avait quant à elle un important ouvrage à terminer : depuis plusieurs mois, elle tissait pour le retour de ses parents une tapisserie de laine colorée qui lui avait donné bien du mal mais dont elle voyait enfin le bout. Elle voulait à tout prix la terminer pour l'offrir à ses parents et leur montrer combien ils lui avaient manqué. 
+Vers le milieu de l'après-midi, alors qu'elle était concentrée sur un motif particulièrement délicat, son attention fut attirée par une mélodie à la fois nouvelle et familière. 
+Le son venait de l'extérieur. Par la fenêtre, Fuyumi vit passer deux grandes ailes blanches. Était-ce possible ? Elle sortit admirer Shishi voler et virevolter dans le ciel gris de neige. Elle prenait sans difficulté les courants d'air glacés, se glissait dans l'un, rebondissait dans l'autre, comme si la tempête avait toujours été son élément naturel.
+C'était son premier vol et Fuyumi était au comble de la fierté et de l'émotion. Elle resta longtemps à l'admirer  sous les rafales de neige.`;
+		const titre18 = "L'oiseau et les fruits";
+		const episode18 = `Le deuxième jour, la tempête forcit et la route fut encore plus longue jusqu'à la source sacrée, mais Fuyumi l'accomplit courageusement, car il ne restait que sept jours avant le retour de ses parents.
+Lorsqu'elle revint en début d'après-midi, transie de froid et affamée, elle trouva dans le pommier-rose un oiseau noir à cornes rouges dont elle n'avait jamais vu de semblable. Il s'attaquait comme un forcené à une pomme, après en avoir saccagé plusieurs. 
+"Toi, que fais-tu là ? Je ne t'ai pas invité, va-t-en !"
+L'oiseau la regarda de biais, interrompant un instant son festin. Il avait l'œil mauvais, d'un vert maladif et qui suintait des larmes de goudron.
+"Et pourquoi ferais-je cela, je te prie ?
+- Ces fruits ne sont pas à toi !
+- Ah non, et à qui sont-ils dans ce cas ?"
+Fuyumi continuait à faire preuve d'une grande prudence en ce qui concernait l'arbre, et veillait autant que possible à ne pas révéler l'existence de la manticore. Elle ne répondit donc rien, si bien que l'oiseau reprit de plus belle son picorage.
+"Arrête, te dis-je ! Ces fruits ne sont pas pour toi.
+- Allons donc, la vérité c'est que tu les gardes tous pour toi. Tu es gourmande et avare, voilà ce que tu es.
+- Ce n'est pas vrai !
+- Quoi, vas-tu me dire que tu n'en manges jamais toi-même ? 
+- Jamais ! 
+- Je ne te crois pas. Quelle preuve as-tu ? 
+- Je n'en mange pas, parce que cela me rendrait trop malade."
+L'oiseau redressa le cou et ouvrit grand les yeux avant d'émettre un son très proche d'un rire humain. Puis il s'envola, comme s'il était satisfait de sa trouvaille, et délaissa le reste des pommes-roses. Fuyumi compta. Il en restait exactement six.`;
+		const titre19 = "De tendres souvenirs";
+		const episode19 = `Le troisième jour, la tempête secoua la montagne et rendit les routes impraticables. Le chemin qui menait à la source sacrée était encombré de tas de neiges mais restait relativement protégé par une végétation dense, si bien que Fuyumi put s'y rendre à force de courage et d'obstination. Elle revint cette fois en milieu d'après-midi, constata que la route qui conduisait au village dans la vallée était bloquée par d'énormes congères, ce qui couperait pendant un moment la possibilité d'aller s'y ravitailler. Heureusement, la jeune fille avait une gestion organisée de ses réserves. Elle prépara un peu de riz et des prunes salées pour Shishi et elle, puis se remit à sa tapisserie, qui ne manquait que de quelques finitions. Tout en y travaillant, elle se remémora des souvenirs anciens.
+Elle pensa à sa mère, les tourtes aux coings qu'elle préparait à l'automne, le soin qu'elle apportait à son potager durant de longues journées, les chants traditionnels qui rythmaient chacune de ses tâches. Elle se souvint particulièrement du visage satisfait qu'elle avait arboré en lui offrant le bébé manticore qui avait tout juste neuf jours et ressemblait à un chaton ébouriffé. C'était il y a sept ans.
+Elle pensa à son père, comme il la prenait dans ses bras quand elle était petite et comme, plus tard, il l'installait dans la carriole pour l'emmener avec lui au grand marché dans la vallée. Elle se souvint surtout du jour où il lui avait appris à construire sa propre petite carriole pour transporter Shishi. 
+Ses parents auraient-ils beaucoup changé ? La reconnaîtraient-ils ? Dans tous les cas, elle était prête. `;
+		const titre20 = "L'homme en rouge";
+		const episode20 = `Le quatrième jour, à l'aube, un homme se présenta à la porte de Fuyumi. Il frappa cinq fois comme on faisait alors dans cette région pour préciser qu'on était ami ou famille de la maison. Or la jeune fille vivait seule et ne recevait jamais de visite. Son cœur bondit dans sa poitrine à l'idée que c'étaient peut-être ses parents qui revenaient avec quelques jours d'avance. 
+Elle ouvrit la porte sur un homme de l'âge de son père mais qui n'était pas son père. Il était richement vêtu à la manière des gens de la ville, avec un manteau long d'épais tissu teint en rouge et or, un chapeau également rouge qui couvrait les oreilles et des bottes de fourrure brune.
+"Es-tu Fuyumi, fille de Joen, fils de Haruna et Mimiko ?"
+L'homme s'avéra être l'oncle qui était parti à la ville et qu'on n'avait jamais revu. Il avait appris que son frère et sa belle-sœur étaient partis de la ferme, laissant derrière eux une petite fille qui vivait dans le dénuement. Les nouvelles récentes qu'une tempête très dangereuse ravageait cette région de la montagne avaient fini de le convaincre et il avait bravé les éléments pour venir sauver sa nièce d'une mort certaine. Il lui offrait une vie confortable et digne d'une jeune fille, dans sa riche demeure de la ville, mais bien sûr il faudrait laisser le lion blanc, car il va de soi que la place des lions n'est pas dans les maisons des humains qui savent vivre. 
+Fuyumi l'assura qu'il pouvait se tranquilliser car ses parents allaient revenir, et lui demanda qui l'avait informé, mais l'oncle ne voulut pas répondre. Elle annonça ensuite qu'elle déclinerait son offre quoi qu'il en soit car sa place à elle était avec Shishi, où que fut la place de cette dernière. Elle le pria enfin de rentrer chez lui, de passer un joyeux Noël et de ne se soucier d'elle que d'autant qu'il l'avait fait jusque là, c'est-à-dire nullement. Lorsqu'il fut parti, Shishi fit un énorme câlin à Fuyumi. `;
+		const titre21 = "La fièvre";
+		const episode21 = `Le cinquième jour, la tempête se mua en colère divine. L'esprit de la montagne crachait son dégoût de l'humanité en postillons glacés qui fusaient tels des projectiles à l'encontre de tous ceux qu'Il soupçonnait de l'avoir réveillé. Humains et animaux n'osaient plus bouger, se terraient chez eux dans une immobilité absolue, buvant leur thé à petites gorgées et s'autorisant les seuls mouvements nécessaires à leur survie.
+Ce jour-là, le chemin jusqu'à la source fut rempli de périls. Des paquets de neige solidifiée par le gel s'effondraient lorsque cédaient les branches des arbres à bout de souffle. Fuyumi en évita plusieurs de très peu, de même que des pieux de glace qui tentaient de la poignarder traîtreusement. Elle chercha en vain un signe de vie amie dans cette étendue uniformément blanche et tragiquement silencieuse, et il lui fallut tout son courage et toute sa foi pour achever sa quête quotidienne. 
+Lorsqu'elle rentra alors que la nuit gagnait sur le jour, ce fut pour constater que le toit de sa réserve s'était envolé et que ses précieuses provisions avaient été soit dispersées aux quatre vents soit détrempées par la neige. Elle rassembla les quelques sacs épargnés, rentra dans la maison et s'effondra sur Shishi. Elle avait la fièvre et sombra dans un semi-sommeil peuplé de fantômes. Elle allait mourir comme ses grands-parents et ses tantes qui étaient partis un an avant sa naissance. Dans son délire, elle entendait son père se lamenter : "si seulement nous avions eu du miel de salive d'ogre..." 
+Du miel de salive d'ogre... Mais oui, comment n'avait-elle pas compris ?
+Fuyumi se leva à grand peine, se traîna jusqu'au buffet qui était presque vide à l'exception de ce pot de miel de montagne offert par les villageois du plateau de l'ogre. Elle avala une cuillère de cette mixture baveuse qui avait guéri Shishi trois ans auparavant, puis s'endormit profondément. `;
+		const titre22 = "Plus que trois jours";
+		const episode22 = `Le sixième jour, Fuyumi se réveilla parfaitement guérie, et la tempête s'était soit apaisée soit déplacée, si bien qu'il régnait au-dessus de la ferme une accalmie relative qui mit la jeune fille de bonne humeur. Il ne restait que trois jours avant Noël et le retour de ses parents. Trois jours ! Cette perspective joyeuse, ainsi qu'une cuillère de miel, lui donnèrent l'énergie de braver la neige une nouvelle fois pour se rendre à la source et en revenir presque aussi rapidement qu'en plein été. 
+À son retour, il y avait près de l'arbre une silhouette encapuchonnée, grise et bossue, qui lui rappela de très sombres souvenirs. Sept années s'étaient écoulées, était-ce possible ? 
+La vieille regardait les pommes-roses avec attention. Lorsque Fuyumi s'approcha, elle se mit à rire avec un son guttural qui évoquait le cri d'un corbeau.
+"Mon petit poussin est un taquin, tu ne trouves pas, jeune fille ?", crailla la vieille. Fuyumi se demandait de quel petit poussin on parlait. On lui avait appris à être méfiante envers les étrangers mais polie avec les vieilles dames, si bien qu'elle hésitait sur la réponse à apporter. "Il a laissé exactement le bon nombre de pommes jusqu'à ton anniversaire... alors que l'anniversaire de celle qui les mange, lui, est passé de six jours..."
+Le souvenir de l'oiseau noir à cornes rouges revint soudain à Fuyumi. Mais comment cette vieille dame savait elle autant de choses sur Shishi et elle ?
+"... ce qui signifie que j'aurais pu venir chercher ma manticore il y a six jours. J'ai été ralentie par cette fichue tempête, mais maintenant me voilà, et il n'y a plus de délai possible. Allez, si tu es mignonne et que tu me la donnes gentiment, je te confierai un secret."`;
+		const titre23 = "Les flammes du désespoir";
+		const episode23 = `Le septième jour, Fuyumi se réveilla entourée de flammes. La veille, la sorcière avait tout tenté pour lui prendre Shishi. D'abord elle avait essayé de l'acheter en lui promettant assez de riz pour tout l'hiver, de nouveaux vêtements et même des recettes de tisanes aux propriétés extraordinaires. Mais Fuyumi avait répliqué à chaque proposition que Shishi n'était pas à vendre. Ensuite, la vieille avait changé de stratégie, lui confiant qu'en réalité, elle avait passé un marché avec ses parents, et que ceux-ci ne reviendraient que si elle lui rendait la manticore, qui d'ailleurs avait toujours été sienne. Fuyumi avait été déstabilisée par ce discours mais avait fini par dire que si tel était bien le cas, elle voulait l'entendre de la bouche de ses parents eux-mêmes. Alors pour finir, la sorcière avait tenté d'emmener la manticore par la force, et avait déployé ce faisant une force qu'on n'aurait pas cru possible dans ce corps de vieille femme. Mais Shishi s'était défendue et dans leur combat, lui avait arraché une main. La sorcière avait dû battre en retraite, non sans cracher bon nombre d'injures et de menaces. Et ces menaces avaient été mises à exécution dans la nuit.
+Shishi réagit promptement. Elle mit Fuyumi sur son dos, les enveloppa toutes les deux d'une bulle de neige protectrice et sortit en volant par un pan de la toiture qui venait de s'effondrer. 
+Depuis les airs, Fuyumi contempla la catastrophe en contrebas. Le pommier-rose et la ferme étaient en train de se consumer et elle ne pouvait rien y faire. Le pouvoir de la manticore des neiges, qui l'avait sauvée d'une mort certaine, ne permettrait pas d'éteindre un incendie.
+Elles se posèrent devant la sorcière qui contemplait son œuvre en riant, son oiseau noir à cornes rouges posé sur l'épaule gauche.`;
+		const titre24 = "La fin de la sorcière";
+		const episode24 = `La sorcière n'en avait pas fini avec Fuyumi. Après un rire rauque dont on n'aurait su dire s'il provenait d'elle ou de l'oiseau sur son épaule, elle dit :
+"Tu as eu raison de douter de ce que je t'ai dit hier, tes parents sont morts depuis longtemps... Morts et digérés, même, car j'ai quelques amis qu'il faut nourrir et ils ont bon appétit.
+- Non !! C'est faux, tu mens !"
+Le monde de Fuyumi s'écroulait à grande vitesse, alors qu'elle allait enfin voir le bout de son calvaire. C'était impossible. C'était un cauchemar. Ça ne pouvait être qu'un cauchemar. 
+"Mais maintenant, il faut me rendre ma manticore."
+La sorcière se mit à incanter un chant antique dont Fuyumi avait entendu une autre version, il y a longtemps.
+--- La fille de l'hiver 
+a le menton qui fuit
+les poches pleines de vers
+et les yeux dans la nuit. ---
+Et comme elle était une sorcière, ce qu'elle dit et qui était vicié et malicieux prit corps et devint réalité. Fuyumi perdit la vue, sentit des choses malfaisantes grouiller dans ses poches, et ressentit une vive douleur au menton comme si un démon cherchait à y vriller un trou. Elle avait mal, et Shishi avait mal pour elle, parce que la jeune fille et l'animal merveilleux avaient noué une relation plus proche encore que deux sœurs. Le cœur déchiré, la manticore des neiges s'apprêta à céder à l'odieuse sorcière car elle ne pouvait plus supporter que son amie souffre autant.
+Shishi fit un pas vers la sorcière au moment exact où une flèche, venue de l'extérieur de la ferme, transperça la gorge de la vieille. Elle s'effondra, raide morte.`;
+		const titre25 = "Le Noël de Fuyumi";
+		const episode25 = `La flèche était venue de l'arc d'un garçon de douze ans environ, que Fuyumi ne reconnut pas tout de suite. C'était Tayao, le petit garçon du village aux lanternes rouges. Le village avait entièrement été détruit par la tempête deux jours plus tôt, forçant les habitants à prendre la route avec les affaires qu'ils pouvaient emporter. La veille au soir, Tayao avait laissé ses parents pour s'enfoncer dans la forêt à la recherche de n'importe quel animal encore en vie qu'il aurait pu chasser pour nourrir la famille. Au cœur de la forêt, il était tombé sur la sorcière qui se parlait à elle-même ou plutôt à quelqu'un qu'il ne voyait pas.
+"Ah, la petite diablesse, elle ne perd rien pour attendre ! Cela va me coûter cher de faire repousser cette main, et crois-moi qu'elle va en payer une partie. Quoi, que dis-tu ? Que j'aurais eu moins de problèmes si j'avais respecté le marché et libéré les parents au bout de leurs sept ans de travaux ? Peut-être, mais je ne la supportais plus, l'autre, avec ses grands airs de martyr et ses discours sur la "bonne voie" et la "mauvaise voie". Est-ce que c'est la bonne voie de voler un bébé manticore, hein ? De quel droit est-ce qu'elle me juge ? Bénie par la fée Flocon ou pas, elle a fini dans l'estomac d'un rat et crois-moi, je ne regrette rien du tout. Quant à la fille, grâce à mon poussin j'ai eu la confirmation que c'est bien la nouvelle incarnation de la fille de l'hiver : elle ne s'en sortira pas ! Je me suis préparée toute ma vie à cet affrontement, je vais en faire des papillotes de lapin en gelée, et à la fin, elle me suppliera de l'achever. Qu'elle ait apprivoisé une manticore des neiges ne la sauvera pas !"
+En entendant ce discours, Tayao avait compris que la vieille voulait faire du mal à Fuyumi, et avait décidé de la suivre. Il était désolé de ne rien avoir pu faire pour la ferme.
+Le lendemain, veille de Noël, Tayao était revenu avec ses parents. Les retrouvailles avaient été chaleureuses, les parents prenant longuement Fuyumi dans leurs bras et la confortant de douces paroles.  Puis ils lui avaient proposé de partir ensemble trouver un endroit agréable où reconstruire une nouvelle vie. Mais Fuyumi ne voulait pas quitter la ferme de ses parents avant Noël, au cas où, d'une manière ou d'une autre, ils reviendraient accomplir leur promesse.
+Alors ensemble ils s'étaient calfeutrés dans la carriole couverte pour passer une veillée de Noël aussi paisible et joyeuse qu'elle pouvait l'être compte tenu des circonstances. Ils se régalèrent de châtaignes sucrées et de viande séchée qui avaient été précieusement conservées pour l'occasion, chantèrent des chansons et racontèrent des histoires de Noël qui finissent toujours bien. Ils n'avaient pas la place de danser, mais à minuit, les enfants sortirent jouer avec Shishi pour célébrer la venue d'une nouvelle année pleine d'espoir. 
+Le jour de Noël, Fuyumi attendit près des restes de l'arbre consumé. Ce fut une journée d'anniversaire triste et silencieuse, car elle savait au fond d'elle que l'événement qu'elle avait attendu pendant sept ans ne se produirait pas. La ferme entièrement détruite, elle était contrainte de partir. Que lui réserverait cet avenir qu'elle devait écrire sur une page entièrement blanche, blanche comme la neige qui recouvrait doucement les décombres calcinés, blanche comme la fourrure de sa Shishi, sa meilleure amie qui n'était pas humaine mais qui était tellement plus. Blanche comme la fée dont elle était la fille. Le blanc était sa couleur porte-bonheur : cette pensée lui donna de l'espoir, et le courage de se lancer dans l'aventure.
+Le lendemain, la nouvelle famille de Fuyumi se mit en route. La tempête était totalement passée et la neige semblait fondre rapidement comme pour les laisser rouler plus facilement vers leur avenir commun. Au-dessus de la carriole volait une manticore des neiges nommée Shishi.
+--- La fille de l'hiver 
+a le menton joli
+et récite des vers 
+pour réchauffer la nuit. ---`;
+		const titres = [
+            // liste des titres des 25 épisodes
+			titre01, titre02, titre03, titre04, titre05, titre06, titre07,
+			titre08, titre09, titre10, titre11, titre12, titre13, titre14,
+			titre15, titre16, titre17, titre18, titre19, titre20, titre21,
+			titre22, titre23, titre24, titre25	
+        ];
+		const episodes = [
+            // liste des contenus des 25 épisodes
+			episode01, episode02, episode03, episode04, episode05, episode06, episode07,
+			episode08, episode09, episode10, episode11, episode12, episode13, episode14,
+			episode15, episode16, episode17, episode18, episode19, episode20, episode21,
+			episode22, episode23, episode24, episode25	
+        ];
+
+        // ==========================================
+        // 2. LOGIQUE DU CALENDRIER
+        // ==========================================
+        let previewMode = false;
+        let openedDays = [];
+
+        try {
+            openedDays = JSON.parse(localStorage.getItem('christmasStoryOpened')) || [];
+        } catch (e) {
+            openedDays = [];
+        }
+
+        function isDayUnlocked(dayNumber) {
+            if (previewMode) return true;
+            const today = new Date();
+            if (today.getMonth() === 11) {
+                return dayNumber <= today.getDate();
+            }
+            return false;
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            for (let i = 1; i <= 25; i++) {
+                const ep = episodes.find(function(item) { return item.day === i; }) || { 
+                    day: i, 
+                    title: titres[i-1], 
+                    content: episodes[i-1] 
+                };
+                
+                const unlocked = isDayUnlocked(ep.day);
+                const isOpened = openedDays.includes(ep.day);
+
+                const card = document.createElement('div');
+                card.className = 'day-card';
+                if (!unlocked) card.classList.add('locked');
+                if (isOpened && unlocked) card.classList.add('opened');
+
+                let statusText = '🔒 Verrouillé';
+                if (unlocked) {
+                    statusText = isOpened ? '📖 Lu' : '✨ Découvrir';
+                }
+
+                card.innerHTML = '<div class="day-number">' + ep.day + '</div><div class="day-status">' + statusText + '</div>';
+
+                card.onclick = function() {
+                    handleCardClick(ep, unlocked);
+                };
+                grid.appendChild(card);
+            }
+        }
+
+        function handleCardClick(episode, unlocked) {
+            if (!unlocked) {
+                showToast("Patience ! L'épisode du " + episode.day + " décembre n'est pas encore disponible.");
+                return;
+            }
+
+            if (!openedDays.includes(episode.day)) {
+                openedDays.push(episode.day);
+                try {
+                    localStorage.setItem('christmasStoryOpened', JSON.stringify(openedDays));
+                } catch (e) {}
+                renderCalendar();
+            }
+
+            document.getElementById('modalDay').textContent = 'Episode ' + episode.day;
+            document.getElementById('modalTitle').textContent = episode.title;
+            document.getElementById('modalBody').textContent = episode.content;
+            document.getElementById('modalOverlay').classList.add('active');
+        }
+
+        function closeModal(event) {
+            if (!event || event.target.id === 'modalOverlay' || event.target.classList.contains('close-btn')) {
+                document.getElementById('modalOverlay').classList.remove('active');
+            }
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.display = 'block';
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(function() {
+                toast.style.display = 'none';
+            }, 3000);
+        }
+
+        // Fonction attachée à window pour être toujours trouvée par le bouton HTML
+        window.togglePreviewMode = function() {
+            previewMode = !previewMode;
+            const btn = document.getElementById('previewBtn');
+            btn.textContent = previewMode ? 'Mode normal (calendrier en dates réelles)' : 'Mode impatient (déverrouille toutes les cases)';
+            renderCalendar();
+        };
+
+        function createSnowflakes() {
+            const snowflakeCount = 35;
+            const characters = ['❄', '❅', '❆', '•'];
+
+            for (let i = 0; i < snowflakeCount; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.textContent = characters[Math.floor(Math.random() * characters.length)];
+                flake.style.left = (Math.random() * 100) + 'vw';
+                flake.style.fontSize = (Math.random() * 0.8 + 0.6) + 'em';
+                flake.style.opacity = Math.random() * 0.7 + 0.3;
+                flake.style.animationDuration = (Math.random() * 8 + 6) + 's, ' + (Math.random() * 3 + 2) + 's';
+                flake.style.animationDelay = (Math.random() * 5) + 's';
+                document.body.appendChild(flake);
+            }
+        }
+
+        // Lancement immédiat
+        renderCalendar();
+        createSnowflakes();
+    </script>
+
+</body>
+</html>
